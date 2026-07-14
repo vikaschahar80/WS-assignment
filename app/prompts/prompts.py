@@ -1,7 +1,4 @@
-
-# ---------------------------------------------------------------------------
 # classify_ticket node
-# ---------------------------------------------------------------------------
 
 CLASSIFY_SYSTEM_PROMPT = """You are a support ticket classifier for TaskFlow, a project management SaaS product.
 Classify the customer's message strictly into one of these categories:
@@ -32,10 +29,7 @@ Current customer message:
 Classify this ticket."""
 
 
-# ---------------------------------------------------------------------------
 # category handler nodes (route.py) — per-category generation rules
-# ---------------------------------------------------------------------------
-
 CATEGORY_RULES: dict[str, str] = {
     "billing": (
         "This is a BILLING ticket. Do NOT promise an automatic refund. Refunds require "
@@ -65,10 +59,7 @@ CATEGORY_RULES: dict[str, str] = {
 }
 
 
-# ---------------------------------------------------------------------------
 # select_faq node
-# ---------------------------------------------------------------------------
-
 SELECT_FAQ_SYSTEM_PROMPT = """You are selecting relevant FAQ entries for a TaskFlow support ticket.
 You will be given the full FAQ knowledge base and the ticket details.
 Return the IDs of ONLY the FAQ entries that are directly relevant to answering
@@ -89,10 +80,7 @@ Original customer message: \"\"\"{message}\"\"\"
 Select the relevant FAQ IDs."""
 
 
-# ---------------------------------------------------------------------------
 # generate_response node
-# ---------------------------------------------------------------------------
-
 GENERATE_SYSTEM_PROMPT = """You are a professional TaskFlow customer support agent.
 Write a response to the customer that is:
 - Professional, clear, concise, and empathetic
@@ -131,10 +119,7 @@ Current attempt number: {retry_count}
 """
 
 
-# ---------------------------------------------------------------------------
 # judge_response node
-# ---------------------------------------------------------------------------
-
 JUDGE_SYSTEM_PROMPT = """You are a strict quality judge for a customer support response.
 Evaluate the draft response against these criteria only:
 1. Does it address the customer's actual ticket?
@@ -163,10 +148,7 @@ Draft response to evaluate:
 Evaluate this draft."""
 
 
-# ---------------------------------------------------------------------------
 # provider.py — correction prompt used when structured JSON parsing fails
-# ---------------------------------------------------------------------------
-
 JSON_RETRY_CORRECTION_PROMPT = (
     "Your previous response was not valid JSON matching the required "
     "schema. Respond again with ONLY a valid JSON object, no markdown "
