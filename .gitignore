@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+data/sessions/*.json
+!data/sessions/.gitkeep
+.DS_Store

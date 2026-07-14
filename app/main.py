@@ -1,0 +1,49 @@
+
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+
+from app.api.routes import router
+from app.logging_config import get_logger, log_with_context
+
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    log_with_context(logger, "INFO", "APP-LIFECYCLE: Backend starting up (main.py lifespan)")
+    yield
+    log_with_context(logger, "INFO", "APP-LIFECYCLE: Backend shutting down (main.py lifespan)")
+
+
+app = FastAPI(
+    title="TaskFlow AI Support Ticket System",
+    description="LangGraph + LiteLLM (Z.ai) powered support ticket resolution backend.",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next) -> Response:
+    """Logs every request's method, path, status code, and latency."""
+    start_time = time.monotonic()
+    response = await call_next(request)
+    elapsed_seconds = time.monotonic() - start_time
+
+    log_with_context(
+        logger,
+        "INFO",
+        "HTTP-REQUEST: Request completed (main.py log_requests)",
+        context={
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "latency_seconds": round(elapsed_seconds, 3),
+        },
+    )
+    return response
+
+
+app.include_router(router)
