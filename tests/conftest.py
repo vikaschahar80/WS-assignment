@@ -25,5 +25,16 @@ def reset_faq_cache():
     """Ensure FAQ cache doesn't leak state across tests."""
     import app.data.faqs as faqs_module
     faqs_module._faq_cache = None
+    faqs_module._faq_cache = None
     yield
     faqs_module._faq_cache = None
+
+import pytest_asyncio
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from app.graph.workflow import build_support_graph
+
+@pytest_asyncio.fixture
+async def test_graph():
+    """Builds a fresh graph with an in-memory checkpointer for each test."""
+    async with AsyncSqliteSaver.from_conn_string(":memory:") as checkpointer:
+        yield build_support_graph(checkpointer)

@@ -10,10 +10,23 @@ from app.logging_config import get_logger, log_with_context
 logger = get_logger(__name__)
 
 
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from app.graph.workflow import build_support_graph
+from pathlib import Path
+from app.config import settings
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log_with_context(logger, "INFO", "APP-LIFECYCLE: Backend starting up (main.py lifespan)")
-    yield
+    # Ensure data directory exists
+    directory = Path("data")
+    if not directory.is_absolute():
+        directory = Path.cwd() / directory
+    directory.mkdir(parents=True, exist_ok=True)
+    
+    async with AsyncSqliteSaver.from_conn_string("data/checkpoints.db") as checkpointer:
+        app.state.support_graph = build_support_graph(checkpointer)
+        log_with_context(logger, "INFO", "APP-LIFECYCLE: Backend starting up (main.py lifespan)")
+        yield
     log_with_context(logger, "INFO", "APP-LIFECYCLE: Backend shutting down (main.py lifespan)")
 
 

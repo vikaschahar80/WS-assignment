@@ -1,10 +1,12 @@
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from app.config import settings
+from app.data.faqs import get_faqs_by_ids
 from app.llm.provider import llm_provider
 from app.logging_config import get_logger, log_with_context
-from app.models.schemas import JudgeResult
+from app.models.schemas import JudgeResult, ReasoningRecord
 from app.models.state import SupportState
 from app.prompts.prompts import JUDGE_SYSTEM_PROMPT, JUDGE_USER_TEMPLATE
 
@@ -20,7 +22,8 @@ async def judge_response(state: SupportState) -> SupportState:
         context={"session_id": state["session_id"], "ticket_id": state["ticket_id"]},
     )
 
-    faq_text = _format_faqs_for_prompt(state.get("selected_faqs", []))
+    cited_faqs = await get_faqs_by_ids(state.get("selected_faq_ids", []))
+    faq_text = _format_faqs_for_prompt(cited_faqs)
     user_prompt = JUDGE_USER_TEMPLATE.format(
         message=state["message"],
         category=state.get("category"),
@@ -44,6 +47,16 @@ async def judge_response(state: SupportState) -> SupportState:
 
     best_score, best_response = _track_best_draft(state, result.score)
 
+    reasoning_trace = state.get("reasoning_trace", [])
+    reasoning_trace.append(
+        ReasoningRecord(
+            node_name="judge",
+            response_type="judge_evaluation",
+            reasoning_summary=result.reasoning,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        ).model_dump()
+    )
+
     return {
         **state,
         "judge_score": result.score,
@@ -51,6 +64,7 @@ async def judge_response(state: SupportState) -> SupportState:
         "judge_feedback": result.feedback,
         "best_score": best_score,
         "best_response": best_response,
+        "reasoning_trace": reasoning_trace,
     }
 
 

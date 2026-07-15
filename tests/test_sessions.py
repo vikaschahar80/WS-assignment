@@ -1,11 +1,11 @@
 """
 Tests: new session creation, existing session continuation, and history persistence,
-against the async CRUD layer in app/storage/session_store.py.
+against the async CRUD layer in app/storage/crud.py.
 """
 import pytest
 
 from app.config import settings
-from app.storage.session_store import (
+from app.storage.crud import (
     append_turn_to_session,
     get_or_create_session,
     get_session,

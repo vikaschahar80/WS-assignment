@@ -17,7 +17,7 @@ Also determine:
 - sentiment: positive, neutral, negative, or highly_negative
 - summary: one or two sentence neutral summary of the issue
 
-Respond with ONLY a JSON object with keys: category, urgency, sentiment, summary.
+Respond with ONLY a JSON object with keys: category, urgency, sentiment, summary, reasoning.
 No markdown fences, no extra commentary."""
 
 CLASSIFY_USER_TEMPLATE = """Conversation history (may be empty for a new session):
@@ -59,25 +59,7 @@ CATEGORY_RULES: dict[str, str] = {
 }
 
 
-# select_faq node
-SELECT_FAQ_SYSTEM_PROMPT = """You are selecting relevant FAQ entries for a TaskFlow support ticket.
-You will be given the full FAQ knowledge base and the ticket details.
-Return the IDs of ONLY the FAQ entries that are directly relevant to answering
-this specific ticket. It is fine to return zero, one, or multiple IDs.
-If nothing in the FAQ list is genuinely relevant, return an empty list — do not
-guess or force a match.
 
-Respond with ONLY a JSON object: {"faq_ids": ["FAQ-XXX", ...]}
-No markdown fences, no commentary."""
-
-SELECT_FAQ_USER_TEMPLATE = """FAQ Knowledge Base:
-{faq_block}
-
-Ticket summary: {summary}
-Ticket category: {category}
-Original customer message: \"\"\"{message}\"\"\"
-
-Select the relevant FAQ IDs."""
 
 
 # generate_response node
@@ -90,7 +72,10 @@ Write a response to the customer that is:
 
 Follow the category-specific rules exactly. Do not mention that you are an AI,
 do not mention "FAQ IDs" to the customer, and do not include internal reasoning
-in the response — write only the message that should be sent to the customer."""
+in the response — write only the message that should be sent to the customer.
+
+Respond with ONLY a JSON object matching the required schema (keys: response, used_faq_ids, is_grounded, reasoning).
+No markdown fences, no extra commentary."""
 
 GENERATE_USER_TEMPLATE = """Conversation history:
 {history_text}
@@ -132,7 +117,7 @@ Evaluate the draft response against these criteria only:
 You are NOT responsible for ticket classification, category routing, or
 security escalation decisions — ignore those aspects entirely.
 
-Respond with ONLY a JSON object: {"score": <0-10 integer>, "decision": "approve"|"revise", "feedback": "<specific, actionable feedback>"}
+Respond with ONLY a JSON object: {"score": <0-10 integer>, "decision": "approve"|"revise", "feedback": "<specific, actionable feedback>", "reasoning": "<short reasoning summary>"}
 No markdown fences, no commentary."""
 
 JUDGE_USER_TEMPLATE = """Customer ticket: \"\"\"{message}\"\"\"

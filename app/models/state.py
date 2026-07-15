@@ -7,7 +7,9 @@ class SupportState(TypedDict, total=False):
     session_id: str
     ticket_id: str
     message: str
-    history: list[dict[str, Any]] 
+    history: list[dict[str, Any]]
+    reasoning_trace: list[dict[str, Any]]
+    is_grounded: bool
 
     category: Optional[str]
     urgency: Optional[str]

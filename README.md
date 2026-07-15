@@ -37,8 +37,11 @@ Receive Ticket
 
 Three distinct **conditional branch points** make this a true LangGraph (not a linear chain):
 1. `route_by_category` — category-based routing, security bypasses straight to escalation.
-2. `faq_check` — no relevant FAQ found → escalate instead of generating an unsupported answer.
+2. `grounding_check` — if the model could not ground its first answer in the FAQ → escalate instead of generating an unsupported answer.
 3. `judge_check` — approve → finalize; revise & retries remain → regenerate; revise & retry limit hit → escalate.
+
+### State Persistence & Checkpointing
+We use `langgraph-checkpoint-sqlite` (`AsyncSqliteSaver`) to save execution state at each superstep. This enables resuming from crashes exactly where the workflow left off. SQLite state is persisted to `data/checkpoints.db`.
 
 ---
 
@@ -61,13 +64,12 @@ taskflow-support-ai/
 │   ├── data/
 │   │   └── faqs.py                  # Async in-memory FAQ CRUD (no RAG) — get_all_faqs / get_faqs_by_ids
 │   ├── storage/
-│   │   └── session_store.py         # Async CRUD for session JSON files — get_session / create_session / update_session / append_turn_to_session
+│   │   └── crud.py                  # Async CRUD for session JSON files — get_session / create_session / update_session / append_turn_to_session
 │   ├── graph/
 │   │   ├── workflow.py              # LangGraph graph assembly (build_support_graph / run_support_workflow)
 │   │   └── nodes/
 │   │       ├── classify.py          # classify_ticket
-│   │       ├── route.py             # handle_<category>_ticket handlers + determine_category_route
-│   │       ├── select_faq.py        # select_faq + determine_faq_route
+│   │       ├── handler.py           # Per-category handler logicket handlers + determine_category_route
 │   │       ├── generate.py          # generate_response
 │   │       ├── judge.py             # judge_response + determine_judge_route
 │   │       ├── finalize.py          # finalize
@@ -190,7 +192,7 @@ Returns the full stored session JSON (all turns, classification, FAQ IDs, judge 
 | Billing ticket | `tests/test_routing.py` |
 | Technical ticket | `tests/test_routing.py` |
 | Security escalation | `tests/test_routing.py` |
-| No relevant FAQ | `tests/test_faq_selection.py` |
+| No relevant FAQ / Not Grounded | `tests/test_faq_grounding.py` |
 | Judge approval | `tests/test_judge_retry.py` |
 | Judge revision flow | `tests/test_judge_retry.py` |
 | Retry limit (3 attempts) | `tests/test_judge_retry.py` |
@@ -198,8 +200,9 @@ Returns the full stored session JSON (all turns, classification, FAQ IDs, judge 
 | Existing session continuation | `tests/test_sessions.py` |
 | Session history persistence | `tests/test_sessions.py` |
 | Classification node + full API E2E | `tests/test_classification.py` |
+| Crash Recovery & Checkpointing | `tests/test_checkpointing.py` |
 
-Run `pytest -v` to see all 15 tests pass.
+Run `pytest -v` to see all 17 tests pass.
 
 ---
 

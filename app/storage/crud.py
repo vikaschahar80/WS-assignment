@@ -39,7 +39,7 @@ def _read_session_file(session_id: str) -> Optional[dict[str, Any]]:
             log_with_context(
                 logger,
                 "WARNING",
-                "SESSION-STORE: Session file is empty, treating as new session (session_store.py _read_session_file)",
+                "SESSION-STORE: Session file is empty, treating as new session (crud.py _read_session_file)",
                 context={"session_id": session_id},
             )
             return None
@@ -48,7 +48,7 @@ def _read_session_file(session_id: str) -> Optional[dict[str, Any]]:
         log_with_context(
             logger,
             "WARNING",
-            "SESSION-STORE: Session file is corrupted, treating as new session (session_store.py _read_session_file)",
+            "SESSION-STORE: Session file is corrupted, treating as new session (crud.py _read_session_file)",
             context={"session_id": session_id, "error": str(exc)},
         )
         return None
@@ -56,7 +56,7 @@ def _read_session_file(session_id: str) -> Optional[dict[str, Any]]:
         log_with_context(
             logger,
             "ERROR",
-            "SESSION-STORE: Failed to read session file (session_store.py _read_session_file)",
+            "SESSION-STORE: Failed to read session file (crud.py _read_session_file)",
             context={"session_id": session_id, "error": str(exc)},
         )
         return None
@@ -74,7 +74,7 @@ def _write_session_file(session_id: str, session_data: dict[str, Any]) -> None:
         log_with_context(
             logger,
             "ERROR",
-            "SESSION-STORE: Failed to write session file (session_store.py _write_session_file)",
+            "SESSION-STORE: Failed to write session file (crud.py _write_session_file)",
             context={"session_id": session_id, "error": str(exc)},
         )
         raise
@@ -98,7 +98,7 @@ async def get_session(session_id: str) -> Optional[dict[str, Any]]:
         log_with_context(
             logger,
             "INFO",
-            "SESSION-STORE: No existing session found (session_store.py get_session)",
+            "SESSION-STORE: No existing session found (crud.py get_session)",
             context={"session_id": session_id},
         )
     return session_data
@@ -111,7 +111,7 @@ async def create_session(session_id: str) -> dict[str, Any]:
     log_with_context(
         logger,
         "INFO",
-        "SESSION-STORE: Created new session (session_store.py create_session)",
+        "SESSION-STORE: Created new session (crud.py create_session)",
         context={"session_id": session_id},
     )
     return session_data
@@ -131,7 +131,7 @@ async def update_session(session_id: str, session_data: dict[str, Any]) -> None:
     log_with_context(
         logger,
         "INFO",
-        "SESSION-STORE: Session saved (session_store.py update_session)",
+        "SESSION-STORE: Session saved (crud.py update_session)",
         context={"session_id": session_id, "turn_count": len(session_data.get("turns", []))},
     )
 

@@ -43,8 +43,8 @@ def _determine_escalation_reason(state: SupportState) -> str:
     """Derives a human-readable reason for the escalation from the current state."""
     if state.get("category") == "security":
         return "Security-related ticket — routed directly to human review."
-    if not state.get("selected_faq_ids"):
-        return "No relevant FAQ entry found — escalated rather than generating an unsupported answer."
+    if not state.get("is_grounded", True):
+        return "Model could not ground an answer in the FAQ content"
     return (
         f"Judge requested revision {state.get('retry_count', 0)} time(s); "
         f"retry limit reached without approval."

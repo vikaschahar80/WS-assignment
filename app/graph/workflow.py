@@ -1,4 +1,5 @@
 
+from typing import Optional
 from langgraph.graph import END, StateGraph
 
 from app.graph.nodes.classify import classify_ticket
@@ -6,7 +7,7 @@ from app.graph.nodes.escalate import escalate
 from app.graph.nodes.finalize import finalize
 from app.graph.nodes.generate import generate_response
 from app.graph.nodes.judge import determine_judge_route, judge_response
-from app.graph.nodes.route import (
+from app.graph.nodes.handler import (
     determine_category_route,
     handle_account_ticket,
     handle_billing_ticket,
@@ -14,15 +15,19 @@ from app.graph.nodes.route import (
     handle_subscription_ticket,
     handle_technical_ticket,
 )
-from app.graph.nodes.select_faq import determine_faq_route, select_faq
 from app.logging_config import get_logger, log_with_context
 from app.models.state import SupportState
 
 logger = get_logger(__name__)
 
-# Assembles and compiles the LangGraph support ticket workflow. Called once at import time.
-def build_support_graph():
-    
+def determine_grounding_route(state: SupportState) -> str:
+    """Routes to judge, or escalates immediately if the model could not ground its first answer in the FAQ."""
+    if not state.get("is_grounded", True) and state.get("retry_count", 0) == 1:
+        return "escalate"
+    return "judge"
+
+def build_support_graph(checkpointer):
+    """Assembles and compiles the LangGraph support ticket workflow with a checkpointer."""
     graph = StateGraph(SupportState)
 
     graph.add_node("classify", classify_ticket)
@@ -31,7 +36,6 @@ def build_support_graph():
     graph.add_node("account_handler", handle_account_ticket)
     graph.add_node("subscription_handler", handle_subscription_ticket)
     graph.add_node("general_handler", handle_general_ticket)
-    graph.add_node("select_faq", select_faq)
     graph.add_node("generate", generate_response)
     graph.add_node("judge", judge_response)
     graph.add_node("escalate", escalate)
@@ -60,16 +64,14 @@ def build_support_graph():
         "subscription_handler",
         "general_handler",
     ):
-        graph.add_edge(handler_node, "select_faq")
+        graph.add_edge(handler_node, "generate")
 
-    # Conditional branch #2: FAQ found or not
+    # Conditional branch #2: grounding check
     graph.add_conditional_edges(
-        "select_faq",
-        determine_faq_route,
-        {"escalate": "escalate", "generate": "generate"},
+        "generate",
+        determine_grounding_route,
+        {"escalate": "escalate", "judge": "judge"},
     )
-
-    graph.add_edge("generate", "judge")
 
     # Conditional branch #3: judge decision + retry limit
     graph.add_conditional_edges(
@@ -81,30 +83,39 @@ def build_support_graph():
     graph.add_edge("finalize", END)
     graph.add_edge("escalate", END)
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
-# Compiled once at import time; reused across requests.
-compiled_support_graph = build_support_graph()
-
-
-async def run_support_workflow(initial_state: SupportState) -> SupportState:
+async def run_support_workflow(compiled_support_graph, input_data: Optional[SupportState], thread_id: str) -> SupportState:
     """Runs the compiled support ticket workflow to completion and returns the final state."""
     log_with_context(
         logger,
         "INFO",
         "WORKFLOW: Invoking support workflow (workflow.py run_support_workflow)",
-        context={"session_id": initial_state.get("session_id"), "ticket_id": initial_state.get("ticket_id")},
+        context={
+            "session_id": input_data.get("session_id") if input_data else None,
+            "ticket_id": input_data.get("ticket_id") if input_data else None,
+            "thread_id": thread_id,
+        },
     )
 
-    result = await compiled_support_graph.ainvoke(initial_state)
+    try:
+        result = await compiled_support_graph.ainvoke(input_data, config={"configurable": {"thread_id": thread_id}})
+    except Exception as exc:
+        log_with_context(
+            logger,
+            "ERROR",
+            "WORKFLOW: Workflow failed mid-run, can be resumed (workflow.py run_support_workflow)",
+            context={"thread_id": thread_id, "error": str(exc)},
+        )
+        raise
 
     log_with_context(
         logger,
         "INFO",
         "WORKFLOW: Support workflow completed (workflow.py run_support_workflow)",
         context={
-            "session_id": initial_state.get("session_id"),
+            "session_id": result.get("session_id"),
             "status": result.get("status"),
             "human_review_required": result.get("human_review_required"),
         },

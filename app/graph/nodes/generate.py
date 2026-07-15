@@ -1,7 +1,11 @@
 
+from datetime import datetime, timezone
+
 from app.constants import MAX_HISTORY_TURNS_IN_PROMPT
+from app.data.faqs import get_faqs_as_prompt_block
 from app.llm.provider import llm_provider
 from app.logging_config import get_logger, log_with_context
+from app.models.schemas import GenerationResult, ReasoningRecord
 from app.models.state import SupportState
 from app.prompts.prompts import (
     GENERATE_REVISION_NOTE_TEMPLATE,
@@ -28,7 +32,7 @@ async def generate_response(state: SupportState) -> SupportState:
         },
     )
 
-    faq_text = _format_faqs_for_prompt(state.get("selected_faqs", []))
+    faq_text = await get_faqs_as_prompt_block()
     history_text = _format_history_for_prompt(state.get("history", []))
     revision_note = _build_revision_note(state, retry_count)
 
@@ -46,19 +50,34 @@ async def generate_response(state: SupportState) -> SupportState:
         {"role": "user", "content": user_prompt},
     ]
 
-    draft_response = (await llm_provider.complete(messages)).strip()
+    result: GenerationResult = await llm_provider.complete_structured(
+        messages, GenerationResult
+    )
 
     log_with_context(
         logger,
         "INFO",
         f"RESPONSE-GENERATE: Draft produced on attempt {retry_count} (generate.py generate_response)",
-        context={"session_id": state["session_id"], "retry_count": retry_count, "draft_length": len(draft_response)},
+        context={"session_id": state["session_id"], "retry_count": retry_count, "draft_length": len(result.response)},
+    )
+
+    reasoning_trace = state.get("reasoning_trace", [])
+    reasoning_trace.append(
+        ReasoningRecord(
+            node_name="generate",
+            response_type="generation",
+            reasoning_summary=result.reasoning,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        ).model_dump()
     )
 
     return {
         **state,
-        "draft_response": draft_response,
+        "draft_response": result.response,
+        "selected_faq_ids": result.used_faq_ids,
+        "is_grounded": result.is_grounded,
         "retry_count": retry_count,
+        "reasoning_trace": reasoning_trace,
     }
 
 
@@ -73,13 +92,7 @@ def _build_revision_note(state: SupportState, retry_count: int) -> str:
     )
 
 
-def _format_faqs_for_prompt(selected_faqs: list[dict]) -> str:
-    """Renders the selected FAQ entries as plain text for prompt context; '(none)' if empty."""
-    if not selected_faqs:
-        return "(none)"
-    return "\n\n".join(
-        f"[{faq['id']}] Q: {faq['question']}\nA: {faq['answer']}" for faq in selected_faqs
-    )
+
 
 
 def _format_history_for_prompt(history: list[dict]) -> str:

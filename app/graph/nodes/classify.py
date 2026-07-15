@@ -1,8 +1,10 @@
 
+from datetime import datetime, timezone
+
 from app.constants import MAX_HISTORY_TURNS_IN_PROMPT
 from app.llm.provider import llm_provider
 from app.logging_config import get_logger, log_with_context
-from app.models.schemas import ClassificationResult
+from app.models.schemas import ClassificationResult, ReasoningRecord
 from app.models.state import SupportState
 from app.prompts.prompts import CLASSIFY_SYSTEM_PROMPT, CLASSIFY_USER_TEMPLATE
 
@@ -45,12 +47,23 @@ async def classify_ticket(state: SupportState) -> SupportState:
         },
     )
 
+    reasoning_trace = state.get("reasoning_trace", [])
+    reasoning_trace.append(
+        ReasoningRecord(
+            node_name="classify",
+            response_type="classification",
+            reasoning_summary=result.reasoning,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        ).model_dump()
+    )
+
     return {
         **state,
         "category": result.category,
         "urgency": result.urgency,
         "sentiment": result.sentiment,
         "summary": result.summary,
+        "reasoning_trace": reasoning_trace,
     }
 
 

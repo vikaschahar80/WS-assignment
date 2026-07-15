@@ -12,6 +12,14 @@ Status = Literal["approved", "revised_approved", "human_review"]
 
 # ---------- Structured LLM outputs ----------
 
+class ReasoningRecord(BaseModel):
+    node_name: str
+    response_type: str
+    reasoning_summary: str
+    timestamp: str
+
+
+
 class ClassificationResult(BaseModel):
     """Structured output of the classify_ticket node."""
 
@@ -19,12 +27,16 @@ class ClassificationResult(BaseModel):
     urgency: Urgency
     sentiment: Sentiment
     summary: str = Field(description="One or two sentence summary of the customer's issue")
+    reasoning: str
 
 
-class FaqSelectionResult(BaseModel):
-    """Structured output of the select_faq node."""
+class GenerationResult(BaseModel):
+    """Structured output of the generate_response node."""
 
-    faq_ids: list[str] = Field(default_factory=list, description="IDs of FAQ entries relevant to the ticket")
+    response: str
+    used_faq_ids: list[str] = Field(default_factory=list)
+    is_grounded: bool
+    reasoning: str
 
 
 class JudgeResult(BaseModel):
@@ -33,6 +45,7 @@ class JudgeResult(BaseModel):
     score: int = Field(ge=0, le=10)
     decision: JudgeDecision
     feedback: str
+    reasoning: str
 
 
 # ---------- API request/response shapes ----------
@@ -62,7 +75,7 @@ class TicketResponse(BaseModel):
 
 
 class SessionTurn(BaseModel):
-    """One stored turn of a support session, as persisted by session_store.py."""
+    """One stored turn of a support session, as persisted by crud.py."""
 
     timestamp: str
     ticket_id: str
@@ -77,6 +90,7 @@ class SessionTurn(BaseModel):
     retry_count: int = 0
     status: Optional[str] = None
     human_review_required: bool = False
+    reasoning_trace: list[ReasoningRecord] = Field(default_factory=list)
 
 
 class SessionRecord(BaseModel):

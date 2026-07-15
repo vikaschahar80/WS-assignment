@@ -6,3 +6,6 @@ venv/
 data/sessions/*.json
 !data/sessions/.gitkeep
 .DS_Store
+*.db
+*.db-shm
+*.db-wal

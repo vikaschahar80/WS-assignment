@@ -56,7 +56,6 @@ with st.sidebar:
     with st.expander("ℹ️ How this works"):
         st.markdown(
             """
-            - No RAG / embeddings — the full FAQ set is passed to the LLM directly.
             - Max **3** generation attempts before escalation.
             - Human review is **simulated**: flagged via `human_review_required`
               and printed/logged on the backend — no ticketing integration.
